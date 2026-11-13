@@ -59,6 +59,7 @@ reference-conditioned editing (sv2v).
 
 ## News
 
+- **2026-09**: Aurora is accepted to NeurIPS 2026.
 - **2026-06**: Video-editing training subsets released as
   WebDataset shards at
   [yeates/aurora-training-data](https://huggingface.co/datasets/yeates/aurora-training-data).
