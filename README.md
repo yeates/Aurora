@@ -525,10 +525,10 @@ third-party datasets are governed by their own respective licenses.
 If you find Aurora useful, please cite:
 
 ```bibtex
-@article{yu2026aurora,
+@inproceedings{yu2026aurora,
   title={Aurora: Unified Video Editing with a Tool-Using Agent},
   author={Yu, Yongsheng and Zeng, Ziyun and Xiao, Zhiyuan and Zhou, Zhenghong and Hua, Hang and Xiong, Wei and Luo, Jiebo},
-  journal={arXiv preprint arXiv:2605.18748},
+  booktitle={Advances in Neural Information Processing Systems (NeurIPS)},
   year={2026}
 }
 ```
