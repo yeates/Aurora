@@ -108,7 +108,7 @@ exact integer sum of the seven sub-scores.
    "{target_entity}"? Consider distinguishing features: brand-specific shape, color,
    logo, signature design language, recognizable architecture or geography. Use your
    world knowledge of this specific IP / brand / location.
-{identity_search_hint}
+{identity_hint}
    - 3: closely matches canonical reference (recognizable shape, color, branding,
         logo, signature features)
    - 2: right product category but key identity features wrong (e.g., right type
@@ -197,15 +197,9 @@ Total: <0-15, exact integer sum>
 """
 
 
-IDENTITY_SEARCH_HINT_NO_TOOL = (
+IDENTITY_HINT = (
     "   Use only your internal training knowledge of this entity; do not assume access "
     "to web search."
-)
-IDENTITY_SEARCH_HINT_WITH_TOOL = (
-    "   You have access to web image search via the google_search tool. You SHOULD use it "
-    "with the query \"{web_query}\" to retrieve canonical reference images of "
-    "\"{target_entity}\" before scoring this dimension. Compare the visible entity in the "
-    "AFTER frame to the retrieved references."
 )
 
 
@@ -318,9 +312,9 @@ def _gemini_client(api_key: str):
     return genai.Client(api_key=api_key)
 
 
-def call_gemini_with_search(client, model: str, prompt_text: str,
-                            before_jpeg: bytes, after_jpeg: bytes,
-                            max_retries: int = 5) -> str | None:
+def call_gemini(client, model: str, prompt_text: str,
+                before_jpeg: bytes, after_jpeg: bytes,
+                max_retries: int = 5) -> str | None:
     from google.genai import types
 
     contents = [
@@ -333,7 +327,6 @@ def call_gemini_with_search(client, model: str, prompt_text: str,
     config = types.GenerateContentConfig(
         temperature=0,
         max_output_tokens=4096,
-        tools=[types.Tool(google_search=types.GoogleSearch())],
     )
     for attempt in range(max_retries):
         try:
@@ -348,7 +341,7 @@ def call_gemini_with_search(client, model: str, prompt_text: str,
     return None
 
 
-def _build_prompt_text(case: dict, with_search: bool) -> str:
+def _build_prompt_text(case: dict) -> str:
     edit_type = case.get("edit_type", "")
     if edit_type in NON_IP_EDIT_TYPES:
         return EVAL_PROMPT_TEMPLATE_NON_IP.format(
@@ -357,19 +350,13 @@ def _build_prompt_text(case: dict, with_search: bool) -> str:
             instruction=case.get("prompt") or case.get("instruction", ""),
         )
     target_entity = case.get("target_entity", "")
-    web_query = case.get("web_query", target_entity)
-    if with_search:
-        hint = IDENTITY_SEARCH_HINT_WITH_TOOL.format(
-            web_query=web_query, target_entity=target_entity)
-    else:
-        hint = IDENTITY_SEARCH_HINT_NO_TOOL
     return EVAL_PROMPT_TEMPLATE.format(
         edit_type=edit_type,
         edit_region=case.get("edit_region", ""),
         target_entity=target_entity,
-        web_query=web_query,
+        web_query=case.get("web_query", target_entity),
         instruction=case.get("prompt") or case.get("instruction", ""),
-        identity_search_hint=hint,
+        identity_hint=IDENTITY_HINT,
     )
 
 
@@ -402,7 +389,7 @@ def score_one_case(case: dict, *, source_path: str, edited_path: str,
         out["error"] = "edited video has 0 frames"; return out
 
     indices = sample_frame_indices(edited_count, num_frames)
-    prompt_text = _build_prompt_text(case, with_search=(api == "gemini"))
+    prompt_text = _build_prompt_text(case)
 
     frame_results = []
     for fi in indices:
@@ -416,8 +403,8 @@ def score_one_case(case: dict, *, source_path: str, edited_path: str,
                               before_b64, after_b64, max_retries=max_retries)
         else:
             before_b = frame_to_jpeg_bytes(sf); after_b = frame_to_jpeg_bytes(ef)
-            txt = call_gemini_with_search(gemini_client, model, prompt_text,
-                                          before_b, after_b, max_retries=max_retries)
+            txt = call_gemini(gemini_client, model, prompt_text,
+                              before_b, after_b, max_retries=max_retries)
         if txt is None:
             continue
         parsed = parse_scores(txt)
@@ -453,9 +440,10 @@ def score_one_case(case: dict, *, source_path: str, edited_path: str,
 def main():
     repo_root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(
-        description="agent-bench scoring via an OpenAI-compatible VLM judge "
-                    "(configure --model/--base_url/--api_key); --api gemini uses "
-                    "the public Google genai backend.")
+        description="AgentEdit-Bench scoring with a VLM judge that relies only on its "
+                    "own knowledge (no web search). --api openai calls an "
+                    "OpenAI-compatible endpoint (configure --model/--base_url/--api_key); "
+                    "--api gemini uses the public Google genai backend.")
     parser.add_argument("--results_dir", required=True)
     parser.add_argument("--bench_dir", default=os.environ.get(
         "AURORA_BENCH_DIR", str(repo_root / "benchmarks" / "agent_bench")
