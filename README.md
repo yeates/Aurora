@@ -9,6 +9,7 @@
 [![Project Page](https://img.shields.io/badge/Project-Page-1f6feb.svg)](https://yeates.github.io/Aurora-Page)
 [![HF Models](https://img.shields.io/badge/🤗%20Models-Weights-FFD21E.svg)](https://huggingface.co/yeates/aurora-weights)
 [![HF Dataset](https://img.shields.io/badge/🤗%20Dataset-Training-FFD21E.svg)](https://huggingface.co/datasets/yeates/aurora-training-data)
+[![HF Benchmark](https://img.shields.io/badge/🤗%20Benchmark-AgentEdit--Bench-FFD21E.svg)](https://huggingface.co/datasets/yeates/AgentEdit-Bench)
 [![License](https://img.shields.io/badge/License-MIT-3da639.svg)](LICENSE)
 
 </div>
@@ -35,8 +36,9 @@ reference-conditioned editing (sv2v).
 - **Built-in ambiguity resolution.** Web image search handles external concepts
   such as IPs, celebrities, landmarks, brands, and logos; GroundingDINO + SAM
   provides masks for localized edits.
-- **AgentEdit-Bench.** The release includes code for evaluating agent-enhanced
-  video editing under textual and visual underspecification.
+- **AgentEdit-Bench.** The release includes the benchmark data and evaluation
+  code for agent-enhanced video editing under textual and visual
+  underspecification.
 - **Optional familiar APIs.** The reference path uses `diffsynth` for the editor
   and `transformers` for the agent; optional `diffusers` and vLLM wrappers are
   also provided.
@@ -73,14 +75,14 @@ reference-conditioned editing (sv2v).
 
 ## TODO
 
-Release progress — checked items are available now; the rest are on the way.
+Release progress — all items below are now available.
 
 - [x] Inference and training code
 - [x] Pre-trained weights — editor + agent LoRA ([yeates/aurora-weights](https://huggingface.co/yeates/aurora-weights))
 - [x] Training data (self-curated subsets) ([yeates/aurora-training-data](https://huggingface.co/datasets/yeates/aurora-training-data))
 - [x] 🤗 Diffusers support
 - [x] vLLM support
-- [ ] AgentEdit-Bench data (eval code is already included)
+- [x] AgentEdit-Bench data ([yeates/AgentEdit-Bench](https://huggingface.co/datasets/yeates/AgentEdit-Bench))
 
 ## Installation
 
@@ -447,6 +449,13 @@ stresses retrieval-conditioned edits such as IP, branded-entity, and landmark
 insertion, as well as reasoning edits and object removal. Evaluation uses a
 multi-axis VLM rubric.
 
+The data (150 cases over 140 source clips) is available at
+[yeates/AgentEdit-Bench](https://huggingface.co/datasets/yeates/AgentEdit-Bench):
+
+```bash
+hf download yeates/AgentEdit-Bench --repo-type dataset --local-dir AgentEdit-Bench
+```
+
 Unlike non-agentic benchmarks, AgentEdit-Bench uses the agent path: Aurora may
 perform web image search and feed the retrieved reference into the editor.
 Therefore, AgentEdit-Bench scores are not directly comparable to EditVerse or
@@ -457,13 +466,23 @@ python evaluation/agentedit_bench_infer.py \
   --ckpt <CKPT> \
   --bench_dir /path/to/AgentEdit-Bench \
   --num_gpus 8 \
-  --agent_records_jsonl /path/to/agent_out/agent_pipeline_records.jsonl
+  --agent_records_jsonl /path/to/agent_out/agent_pipeline_records.jsonl \
+  --out_dir /path/to/results
 
-python evaluation/agentedit_bench_score.py --help
+python evaluation/agentedit_bench_score.py \
+  --bench_dir /path/to/AgentEdit-Bench \
+  --results_dir /path/to/results \
+  --api openai \
+  --base_url https://generativelanguage.googleapis.com/v1beta/openai/ \
+  --api_key "$GEMINI_API_KEY" \
+  --model gemini-2.5-pro
 ```
 
 `--agent_records_jsonl` makes the editor consume the agent records, including the
 refined prompt and retrieved reference. Omit it to run on raw benchmark prompts.
+The judge is Gemini 2.5 Pro without web search, as in the paper. The
+[dataset card](https://huggingface.co/datasets/yeates/AgentEdit-Bench) lists the
+paper's inference settings and the full scoring rubric.
 
 ### Other Benchmarks
 
